@@ -3,6 +3,8 @@ package com.swim.abrechnung.ui.screens
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -57,6 +59,27 @@ fun ProfileSetupScreen(
     var bankName by remember { mutableStateOf("") }
     var signatureBase64 by remember { mutableStateOf<String?>(null) }
 
+    val message by viewModel.message.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(message) {
+        val msg = message ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message = msg.text, duration = SnackbarDuration.Short)
+        viewModel.clearMessage(msg)
+    }
+
+    // Ersteinrichtung auf neuem Geraet: vorhandene Sicherung einspielen
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.importBackup(uri) { hasProfile ->
+                if (hasProfile) {
+                    navController.navigate("home") { popUpTo("profile_setup") { inclusive = true } }
+                }
+            }
+        }
+    }
+
     LaunchedEffect(userProfile) {
         userProfile?.let {
             fullName = it.fullName
@@ -82,7 +105,8 @@ fun ProfileSetupScreen(
                     }
                 }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -91,6 +115,23 @@ fun ProfileSetupScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (!isEditing) {
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Neues Handy?", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Wenn du eine Sicherung aus der App hast, kannst du sie hier einspielen.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(onClick = {
+                            importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+                        }) { Text("Sicherung einspielen") }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Vollständiger Name") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = street, onValueChange = { street = it }, label = { Text("Straße") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = houseNumber, onValueChange = { houseNumber = it }, label = { Text("Hausnummer") }, modifier = Modifier.fillMaxWidth())

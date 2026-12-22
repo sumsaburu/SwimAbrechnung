@@ -29,6 +29,12 @@ interface EntryDao {
     @Query("SELECT * FROM entries WHERE category = 'Trainer' ORDER BY date DESC, id DESC LIMIT 1")
     suspend fun getLastTraining(): Entry?
 
+    @Insert
+    suspend fun insertAll(entries: List<Entry>)
+
+    @Query("DELETE FROM entries")
+    suspend fun deleteAll()
+
     @Query("SELECT COUNT(*) FROM entries WHERE date = :date AND kilometers > 0 AND id != :excludeId")
     suspend fun countEntriesWithKmOnDate(date: Long, excludeId: Int): Int
 }

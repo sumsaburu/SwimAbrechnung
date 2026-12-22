@@ -1,0 +1,7 @@
+* New home screen: quarter overview with expected payout and status
+* Add entries via "+ Entry"; training is prefilled from your last training
+* Competition role: judge or team official (one per entry)
+* Hints for missing input, delete with "Undo"
+* Dark mode
+* Backup: export and import all data in the settings, also right when setting up a new phone
+* Safer database: entries are no longer lost on updates

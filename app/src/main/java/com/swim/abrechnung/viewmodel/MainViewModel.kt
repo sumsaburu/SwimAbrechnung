@@ -2,6 +2,11 @@ package com.swim.abrechnung.viewmodel
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
+import androidx.room.withTransaction
+import com.swim.abrechnung.utils.BackupManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.swim.abrechnung.data.AppDatabase
@@ -21,6 +26,7 @@ import java.util.Calendar
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: AppRepository
+    private val database: AppDatabase
     val userProfile: Flow<UserProfile?>
 
     private val _selectedQuarter = MutableStateFlow(getCurrentQuarter())
@@ -75,6 +81,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ---- Datensicherung ----
+    private val backupPrefs = application.getSharedPreferences("backup", Context.MODE_PRIVATE)
+    private val _lastBackup = MutableStateFlow(backupPrefs.getLong("last_export", 0L))
+    val lastBackup: StateFlow<Long> = _lastBackup.asStateFlow()
+
+    fun backupFileName(): String {
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.GERMANY)
+        return "SwimAbrechnung-Sicherung-${fmt.format(java.util.Date())}.json"
+    }
+
+    fun exportBackup(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val now = System.currentTimeMillis()
+                val count = withContext(Dispatchers.IO) {
+                    val entries = repository.getAllEntries()
+                    val reports = reportPrefs.all
+                        .filter { it.key.startsWith("last_report_") && it.value is Long }
+                        .mapValues { it.value as Long }
+                    val json = BackupManager.toJson(userProfile.first(), entries, reports, now)
+                    val out = getApplication<Application>().contentResolver.openOutputStream(uri, "w")
+                        ?: throw IllegalStateException("no stream")
+                    out.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                    entries.size
+                }
+                backupPrefs.edit().putLong("last_export", now).apply()
+                _lastBackup.value = now
+                showMessage("Sicherung gespeichert ($count Einträge)")
+            } catch (e: Exception) {
+                showMessage("Sicherung fehlgeschlagen. Bitte einen anderen Speicherort wählen.")
+            }
+        }
+    }
+
+    fun importBackup(uri: Uri, onSuccess: (hasProfile: Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val backup = withContext(Dispatchers.IO) {
+                    val input = getApplication<Application>().contentResolver.openInputStream(uri)
+                        ?: throw BackupManager.InvalidBackupException("Die Datei konnte nicht geöffnet werden.")
+                    val text = input.use { it.readBytes().toString(Charsets.UTF_8) }
+                    BackupManager.parse(text)
+                }
+                withContext(Dispatchers.IO) {
+                    database.withTransaction {
+                        repository.replaceAllEntries(backup.entries)
+                        backup.profile?.let { repository.insertProfile(it) }
+                    }
+                    val edit = reportPrefs.edit()
+                    reportPrefs.all.keys.filter { it.startsWith("last_report_") }.forEach { edit.remove(it) }
+                    backup.reports.forEach { (k, v) -> edit.putLong(k, v) }
+                    edit.apply()
+                    fixOldEntries()
+                }
+                _reportTick.value = _reportTick.value + 1
+                showMessage("Sicherung eingespielt (${backup.entries.size} Einträge)")
+                onSuccess(backup.profile != null && backup.profile.fullName.isNotEmpty())
+            } catch (e: BackupManager.InvalidBackupException) {
+                showMessage(e.message ?: "Die Sicherung konnte nicht gelesen werden.")
+            } catch (e: Exception) {
+                showMessage("Die Sicherung konnte nicht eingespielt werden.")
+            }
+        }
+    }
+
     suspend fun getLastTraining(): Entry? = repository.getLastTraining()
 
     fun stepQuarter(delta: Int) {
@@ -87,7 +158,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
-        val database = AppDatabase.getDatabase(application)
+        database = AppDatabase.getDatabase(application)
         repository = AppRepository(database.userDao(), database.entryDao())
         userProfile = repository.userProfile
         
