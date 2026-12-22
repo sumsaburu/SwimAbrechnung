@@ -1,0 +1,6 @@
+* New home screen: quarter overview with expected payout and status
+* Add entries via "+ Entry"; training is prefilled from the last one
+* Competition role: judge or supervisor
+* Hints for missing fields, delete with undo
+* Dark mode
+* Database safeguarded for future updates

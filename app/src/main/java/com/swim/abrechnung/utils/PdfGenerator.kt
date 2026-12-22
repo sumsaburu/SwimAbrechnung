@@ -159,15 +159,15 @@ object PdfGenerator {
             val minutes = TimeUtils.calculateDurationMinutes(entry.startTime, entry.endTime)
             val hStr = fmt(minutes / 60.0)
 
-            if (entry.isBetreuer) {
+            if (PayCalculator.isBetreuer(entry)) {
                 totalMinBetreuer += minutes
                 totalKmBetreuer += entry.kilometers
                 val kmStr = if (entry.kilometers > 0) " / ${TimeUtils.formatNumber(entry.kilometers)} km" else ""
                 w.canvas.drawText("$hStr$kmStr", cols[3], w.y, paint)
             }
-            if (entry.isKampfrichter) {
+            if (PayCalculator.isKampfrichter(entry)) {
                 totalMinKampf += minutes
-                val kmVal = if (!entry.isBetreuer) entry.kilometers else 0.0
+                val kmVal = entry.kilometers
                 totalKmKampf += kmVal
                 val kmStr = if (kmVal > 0) " / ${TimeUtils.formatNumber(kmVal)} km" else ""
                 w.canvas.drawText("$hStr$kmStr", cols[4], w.y, paint)

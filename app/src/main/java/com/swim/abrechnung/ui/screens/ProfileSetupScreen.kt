@@ -189,7 +189,7 @@ fun SignatureField(
             }
         }
         if (signatureBase64 != null) {
-            Text("Wird mit „Profil speichern“ gespeichert.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+            Text("Wird mit „Profil speichern“ gespeichert.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }
 

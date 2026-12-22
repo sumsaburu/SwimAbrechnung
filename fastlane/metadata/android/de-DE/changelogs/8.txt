@@ -1,0 +1,6 @@
+* Neue Startseite: Übersicht des Quartals mit voraussichtlicher Auszahlung und Status
+* Einträge über den Knopf „+ Eintrag“ erfassen; Training wird mit dem letzten Training vorbelegt
+* Rolle beim Wettkampf: Kampfrichter oder Betreuer
+* Hinweise bei fehlenden Angaben, Löschen mit „Rückgängig“
+* Dunkelmodus
+* Datenbank abgesichert: Einträge gehen bei künftigen Updates nicht mehr verloren

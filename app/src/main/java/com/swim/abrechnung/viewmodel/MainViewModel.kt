@@ -47,6 +47,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         updateLastReportTimestamp(timestamp)
     }
 
+    // Kurze Rueckmeldung fuer die Snackbar auf der Uebersicht; optional mit Rueckgaengig
+    data class UiMessage(val text: String, val undoEntry: Entry? = null, val id: Long = System.nanoTime())
+
+    private val _message = MutableStateFlow<UiMessage?>(null)
+    val message: StateFlow<UiMessage?> = _message.asStateFlow()
+
+    fun showMessage(text: String, undoEntry: Entry? = null) {
+        _message.value = UiMessage(text, undoEntry)
+    }
+
+    fun clearMessage(msg: UiMessage) {
+        if (_message.value?.id == msg.id) _message.value = null
+    }
+
+    fun deleteEntryWithUndo(entry: Entry) {
+        viewModelScope.launch {
+            repository.deleteEntry(entry.id)
+            showMessage("Eintrag gelöscht", undoEntry = entry)
+        }
+    }
+
+    fun restoreEntry(entry: Entry) {
+        viewModelScope.launch {
+            repository.insertEntry(entry)
+            showMessage("Eintrag wiederhergestellt")
+        }
+    }
+
+    suspend fun getLastTraining(): Entry? = repository.getLastTraining()
+
+    fun stepQuarter(delta: Int) {
+        var q = _selectedQuarter.value + delta
+        var y = _selectedYear.value
+        if (q < 1) { q = 4; y -= 1 }
+        if (q > 4) { q = 1; y += 1 }
+        _selectedYear.value = y
+        _selectedQuarter.value = q
+    }
+
     init {
         val database = AppDatabase.getDatabase(application)
         repository = AppRepository(database.userDao(), database.entryDao())
@@ -114,8 +153,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             if (entry.id == 0) {
                 repository.insertEntry(updatedEntry)
+                showMessage("Eintrag gespeichert")
             } else {
                 repository.updateEntry(updatedEntry)
+                showMessage("Änderungen gespeichert")
             }
         }
     }

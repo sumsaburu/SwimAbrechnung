@@ -37,6 +37,8 @@ class AppRepository(private val userDao: UserDao, private val entryDao: EntryDao
         return entryDao.getEntryById(id)
     }
 
+    suspend fun getLastTraining(): Entry? = entryDao.getLastTraining()
+
     suspend fun hasKmEntryOnDate(date: Long, excludeId: Int = -1): Boolean {
         return entryDao.countEntriesWithKmOnDate(date, excludeId) > 0
     }
